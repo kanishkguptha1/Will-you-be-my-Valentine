@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Be My Valentine?</title>
+  <style>
+    :root{
+      --bg1:#ff9a9e;
+      --bg2:#fad0c4;
+      --card:#ffffffcc;
+      --text:#1f1f1f;
+      --yes:#22c55e;
+      --no:#ef4444;
+    }
+
+    body{
+      margin:0;
+      min-height:100vh;
+      display:grid;
+      place-items:center;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: radial-gradient(1200px 600px at 20% 20%, var(--bg2), transparent 55%),
+                  radial-gradient(1200px 600px at 80% 80%, var(--bg1), transparent 55%),
+                  linear-gradient(135deg, var(--bg1), var(--bg2));
+      color:var(--text);
+    }
+
+    .card{
+      width:min(720px, 92vw);
+      padding:32px 22px 28px;
+      background:var(--card);
+      border:1px solid #ffffff80;
+      border-radius:24px;
+      box-shadow: 0 18px 60px rgba(0,0,0,.18);
+      backdrop-filter: blur(8px);
+      position:relative;
+      overflow:hidden;
+    }
+
+    h1{
+      margin:0 0 10px;
+      font-size: clamp(28px, 4vw, 44px);
+      letter-spacing:-0.5px;
+      text-align:center;
+    }
+    p{
+      margin:0 0 22px;
+      text-align:center;
+      font-size: clamp(16px, 2vw, 18px);
+      opacity:.9;
+    }
+
+    .stage{
+      position:relative;
+      height: 260px;
+      border-radius:18px;
+      background: #ffffff80;
+      border: 1px solid #ffffffb0;
+      overflow:hidden;
+    }
+
+    .btn{
+      border:0;
+      cursor:pointer;
+      padding: 14px 22px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 18px;
+      color:white;
+      box-shadow: 0 10px 25px rgba(0,0,0,.15);
+      user-select:none;
+      touch-action: manipulation;
+    }
+
+    /* YES grows smoothly */
+    #yesBtn{
+      position:absolute;
+      left: 50%;
+      top: 58%;
+      transform: translate(-120%, -50%) scale(1);
+      background: var(--yes);
+      transition: transform 350ms ease, filter 250ms ease;
+    }
+    #yesBtn:hover{
+      filter: brightness(1.05);
+      transform: translate(-120%, -50%) scale(var(--yesScaleHover, 1.12));
+    }
+
+    /* NO dodges */
+    #noBtn{
+      position:absolute;
+      left: 50%;
+      top: 58%;
+      transform: translate(20%, -50%);
+      background: var(--no);
+      transition: left 120ms ease, top 120ms ease;
+    }
+
+    .result{
+      margin-top:18px;
+      text-align:center;
+      font-size: 18px;
+      font-weight: 650;
+      min-height: 26px;
+    }
+
+    .hearts{
+      position:absolute;
+      inset:0;
+      pointer-events:none;
+      opacity:.35;
+      background:
+        radial-gradient(circle at 20% 30%, #ff4d6d 0 2px, transparent 3px),
+        radial-gradient(circle at 60% 20%, #ff4d6d 0 2px, transparent 3px),
+        radial-gradient(circle at 80% 60%, #ff4d6d 0 2px, transparent 3px),
+        radial-gradient(circle at 35% 75%, #ff4d6d 0 2px, transparent 3px);
+      filter: blur(.2px);
+    }
+
+    .overlay{
+      display:none;
+      position:fixed;
+      inset:0;
+      background: rgba(0,0,0,.45);
+      backdrop-filter: blur(6px);
+      place-items:center;
+      padding:20px;
+    }
+    .modal{
+      width:min(620px, 92vw);
+      background:white;
+      border-radius:22px;
+      padding:26px 22px;
+      text-align:center;
+      box-shadow: 0 20px 80px rgba(0,0,0,.35);
+    }
+    .modal h2{ margin:0 0 10px; font-size: 30px; }
+    .modal p{ margin:0 0 18px; opacity:.9; }
+    .small{
+      font-size: 14px;
+      opacity:.7;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="hearts"></div>
+    <h1>Will you be my Valentine? 💘</h1>
+    <p>Choose wisely 🙂</p>
+
+    <div class="stage" id="stage">
+      <button class="btn" id="yesBtn">Yes</button>
+      <button class="btn" id="noBtn">No</button>
+    </div>
+
+    <div class="result" id="result"></div>
+  </div>
+
+  <div class="overlay" id="overlay">
+    <div class="modal">
+      <h2>YESS!! 🥰💖</h2>
+      <p>You just made me the happiest person.</p>
+      <p class="small">(Screenshot this and send it to me 😌)</p>
+      <button class="btn" style="background:#111; margin-top:14px;" id="closeBtn">Close</button>
+    </div>
+  </div>
+
+  <script>
+    const stage = document.getElementById("stage");
+    const noBtn = document.getElementById("noBtn");
+    const yesBtn = document.getElementById("yesBtn");
+    const result = document.getElementById("result");
+    const overlay = document.getElementById("overlay");
+    const closeBtn = document.getElementById("closeBtn");
+
+    let yesScale = 1;
+    const maxScale = 1.85;
+
+    // Move "No" away from cursor (mouseenter works best for desktop)
+    function dodgeNo() {
+      const stageRect = stage.getBoundingClientRect();
+      const noRect = noBtn.getBoundingClientRect();
+
+      // keep button fully inside the stage
+      const padding = 12;
+      const maxX = stageRect.width - noRect.width - padding;
+      const maxY = stageRect.height - noRect.height - padding;
+
+      const x = Math.max(padding, Math.random() * maxX);
+      const y = Math.max(padding, Math.random() * maxY);
+
+      noBtn.style.left = `${x}px`;
+      noBtn.style.top  = `${y}px`;
+      noBtn.style.transform = `translate(0,0)`;
+
+      // Each dodge makes YES slowly bigger
+      yesScale = Math.min(maxScale, yesScale + 0.08);
+      yesBtn.style.transform = `translate(-120%, -50%) scale(${yesScale})`;
+      yesBtn.style.setProperty("--yesScaleHover", Math.min(maxScale, yesScale + 0.12));
+
+      result.textContent = yesScale >= maxScale
+        ? "At this point… you should probably hit Yes 😄"
+        : "Hmm… interesting choice 🙂";
+    }
+
+    // Desktop hover: dodge
+    noBtn.addEventListener("mouseenter", dodgeNo);
+
+    // Mobile/touch: dodge when they try to tap "No"
+    noBtn.addEventListener("touchstart", (e) => {
+      e.preventDefault();
+      dodgeNo();
+    }, { passive: false });
+
+    // If they click "No" anyway (rare), still dodge
+    noBtn.addEventListener("click", (e) => {
+      e.preventDefault();
+      dodgeNo();
+    });
+
+    // YES action
+    yesBtn.addEventListener("click", () => {
+      result.textContent = "";
+      overlay.style.display = "grid";
+    });
+
+    closeBtn.addEventListener("click", () => {
+      overlay.style.display = "none";
+    });
+
+    // Start positions (centered)
+    // Ensure absolute placement uses % initially
+    // After first dodge, No becomes pixel-positioned.
+  </script>
+</body>
+</html>
